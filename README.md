@@ -29,7 +29,8 @@ leave if you started it with plain `nvim`.
 
 ## Remote use
 
-Workspaces live on the machine where Neovim runs, so they survive an SSH disconnect.
+Workspaces live on the machine where Neovim runs, and those created with `:Workspace`
+survive an SSH disconnect. For one started with plain `nvim`, run `:detach!` first.
 Attach again with:
 
 ```sh
