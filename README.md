@@ -18,14 +18,29 @@ programs running in its terminals keep the old address in `$NVIM`.
 
 ## Install
 
-Needs Neovim 0.13+ and `$XDG_RUNTIME_DIR`. There is no `setup()`:
+Needs Neovim 0.13+ and `$XDG_RUNTIME_DIR`.
 
 ```lua
 vim.opt.rtp:prepend('/path/to/workspace.nvim')
+require('workspace').setup({
+  statusline = true, -- show the workspace name in the statusline (default)
+})
 ```
 
 Use `:Workspace` rather than plain `:connect` to switch: `:connect` stops the server you
 leave if you started it with plain `nvim`.
+
+## Workspace name
+
+The default statusline starts with the workspace name, such as `[blog]`. Turn it off with
+`setup({ statusline = false })`.
+
+If you set your own 'statusline', it is left alone. `require('workspace').name()` returns
+the name, or `''` if this Neovim has none, so you can show it wherever you like:
+
+```lua
+vim.o.statusline = "%f %m%=%{v:lua.require'workspace'.name()}"
+```
 
 ## Remote use
 

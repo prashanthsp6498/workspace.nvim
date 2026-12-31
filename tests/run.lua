@@ -84,6 +84,20 @@ local function alive(pid)
     return vim.uv.kill(pid, 0) == 0
 end
 
+--- The statusline as drawn on the screen, up to the first space.
+local function statusline_start(name)
+    return ask(name, [[
+        local row, text = vim.o.lines - 1, ''
+        for col = 1, vim.o.columns do text = text .. vim.fn.screenstring(row, col) end
+        return text:match('^%S*')
+    ]])
+end
+
+--- Writes the init.lua of the Nvims started from now on.
+local function config(lua)
+    vim.fn.writefile({ ('vim.opt.rtp:prepend(%q)'):format(root), lua }, base .. '/config/nvim/init.lua')
+end
+
 local tests = {
     { 'creates in the given directory, or the current one', function()
         local ui = open_ui('nvim.1.0')
@@ -171,6 +185,23 @@ local tests = {
         eq(addr('nvim-two'), ask('nvim-two', 'return vim.v.servername'))
         eq(addr('nvim-one'), ask('nvim-one', 'return vim.v.servername'))
     end },
+    { 'the statusline shows the name, also after a rename', function()
+        open_ui('nvim.1.0')
+        eq('', ask('nvim.1.0', "return require('workspace').name()"))
+        wait('no name', function() return statusline_start('nvim.1.0') == '[No' end) -- "[No Name]"
+        ask('nvim.1.0', "require('workspace').rename('blog')") -- unlike a typed command, does not redraw by itself
+        wait('new name', function() return statusline_start('nvim.1.0') == '[blog]' end)
+        eq('blog', ask('nvim-blog', "return require('workspace').name()"))
+    end },
+    { 'the statusline is left alone when turned off or your own', function()
+        local default = vim.o.statusline
+        config("require('workspace').setup({ statusline = false })")
+        open_ui('nvim-off')
+        eq(default, ask('nvim-off', 'return vim.o.statusline'))
+        config("vim.o.statusline = '%f' require('workspace').setup()")
+        open_ui('nvim-own')
+        eq('%f', ask('nvim-own', 'return vim.o.statusline'))
+    end },
     { 'close stops the shells and moves to the last used free server', function()
         local ui = open_ui('nvim-old')
         switch(ui, 'Workspace recent', 'nvim-recent')
@@ -200,7 +231,7 @@ for _, test in ipairs(tests) do
         for _, dir in ipairs({ 'run', 'dir', 'home', 'config/nvim' }) do
             vim.fn.mkdir(base .. '/' .. dir, 'p')
         end
-        vim.fn.writefile({ ('vim.opt.rtp:prepend(%q)'):format(root) }, base .. '/config/nvim/init.lua')
+        config("require('workspace').setup()")
         local ok, err = xpcall(test[2], debug.traceback)
         failed = failed + (ok and 0 or 1)
         print((ok and 'ok   ' or 'FAIL ') .. test[1] .. (ok and '' or '\n' .. err) .. '\n')

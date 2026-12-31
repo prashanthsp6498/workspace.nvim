@@ -22,6 +22,19 @@ local function address(name)
     return vim.fs.joinpath(fn.stdpath('run'), 'nvim-' .. name)
 end
 
+--- Workspace name in the socket path `addr`, the reverse of address().
+---@param addr string
+---@return string?
+local function name_of(addr)
+    return vim.fs.basename(addr):match('^nvim%-(.+)')
+end
+
+--- Name of the current workspace, for a statusline for example.
+---@return string name '' if this Nvim has none
+function M.name()
+    return name_of(vim.v.servername) or ''
+end
+
 --- Evaluates `expr` in the Nvim listening on `addr`.
 ---@param addr string
 ---@param expr string
@@ -113,6 +126,7 @@ function M.rename(name)
             os.remove(old)
         end,
     })
+    vim.cmd('redrawstatus!')
 end
 
 --- The most recently used other server that no UI is attached to.
@@ -157,7 +171,7 @@ local names ---@type string[]?
 local function running_names()
     local found = {}
     for _, addr in ipairs(fn.serverlist({ peer = true })) do
-        local name = vim.fs.basename(addr):match('^nvim%-(.+)')
+        local name = name_of(addr)
         if name then
             table.insert(found, name)
         end
@@ -187,6 +201,40 @@ function M.complete(arg, line, pos)
     return vim.tbl_filter(function(name)
         return vim.startswith(name, arg)
     end, names)
+end
+
+local function show_name_in_statusline()
+    -- Someone's own statusline is left alone: adding to one that starts with "%!" would break it.
+    if not vim.api.nvim_get_option_info2('statusline', {}).was_set then
+        vim.o.statusline = "%([%{v:lua.require'workspace'.name()}] %)" .. vim.o.statusline
+    end
+end
+
+--- Creates the commands.
+---@param opts? { statusline?: boolean } statusline: show the workspace name in it (default true)
+function M.setup(opts)
+    local command = vim.api.nvim_create_user_command
+
+    command('Workspace', function(o)
+        local name, dir = o.args:match('^(%S+)%s*(.*)$')
+        if name then
+            M.open(name, dir ~= '' and dir or '.')
+        else
+            M.select()
+        end
+    end, { nargs = '*', complete = M.complete, desc = 'Switch to a workspace, creating it if needed' })
+
+    command('WorkspaceRename', function(o)
+        M.rename(o.args)
+    end, { nargs = 1, desc = 'Rename the current workspace' })
+
+    command('WorkspaceClose', function(o)
+        M.close(o.bang)
+    end, { bang = true, desc = 'Stop the current workspace and move to the last used one' })
+
+    if not opts or opts.statusline ~= false then
+        show_name_in_statusline()
+    end
 end
 
 return M
