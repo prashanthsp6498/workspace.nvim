@@ -150,15 +150,15 @@ function M.close(force)
     end)
 end
 
-local names ---@type string[]? named workspaces, kept while the command line is open
+-- Kept while the command line is open: serverlist() is too slow to call for every key.
+local names ---@type string[]?
 
---- Reads the names from the socket folder. serverlist() would wait for servers that do not answer.
 ---@return string[]
-local function read_names()
+local function running_names()
     local found = {}
-    for file, type in vim.fs.dir(fn.stdpath('run')) do
-        local name = file:match('^nvim%-(.+)')
-        if name and type == 'socket' then
+    for _, addr in ipairs(fn.serverlist({ peer = true })) do
+        local name = vim.fs.basename(addr):match('^nvim%-(.+)')
+        if name then
             table.insert(found, name)
         end
     end
@@ -175,7 +175,7 @@ function M.complete(arg, line, pos)
         return fn.getcompletion(arg, 'dir')
     end
     if not names then
-        names = read_names()
+        names = running_names()
         vim.api.nvim_create_autocmd('CmdlineLeave', {
             desc = 'Forget the workspace names',
             once = true,

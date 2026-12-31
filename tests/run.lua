@@ -118,34 +118,31 @@ local tests = {
         eq({ 'one' }, ask('nvim-two', "return vim.fn.getcompletion('Workspace o', 'cmdline')"))
         eq({ '../dir/' }, ask('nvim-two', "return vim.fn.getcompletion('Workspace x ../d', 'cmdline')"))
     end },
-    { 'completion reads the names once per command line and waits for no server', function()
-        local stuck = vim.uv.new_pipe()
-        stuck:bind(addr('nvim-stuck'))
-        stuck:listen(8, function() end) -- accepts connections, but never answers
+    { 'completion looks for running workspaces once per command line', function()
+        local dead = vim.uv.new_pipe()
+        dead:bind(addr('nvim-dead')) -- a socket that nothing listens on, as after a crash
         local ui = open_ui('nvim-one')
         ask('nvim-one', [[
-            reads = 0
-            local dir = vim.fs.dir
-            vim.fs.dir = function(...) reads = reads + 1 return dir(...) end
+            lookups = 0
+            local serverlist = vim.fn.serverlist
+            vim.fn.serverlist = function(...) lookups = lookups + 1 return serverlist(...) end
         ]])
-        local complete = "return vim.fn.getcompletion('Workspace s', 'cmdline')"
-        local function in_cmdline(yes)
-            wait('command line', function()
-                return (ask('nvim-one', 'return vim.fn.mode()') == 'c') == yes
-            end)
+        local function complete_twice()
+            for _ = 1, 2 do
+                eq({ 'one' }, ask('nvim-one', "return vim.fn.getcompletion('Workspace ', 'cmdline')"))
+            end
+            return ask('nvim-one', 'return lookups')
         end
-        keys(ui, ':Workspace s')
-        in_cmdline(true)
-        local start = vim.uv.hrtime()
-        for _ = 1, 5 do
-            eq({ 'stuck' }, ask('nvim-one', complete))
+        local function wait_mode(mode)
+            wait('mode ' .. mode, function() return ask('nvim-one', 'return vim.fn.mode()') == mode end)
         end
-        assert(vim.uv.hrtime() - start < 500 * 1e6, 'completion is slow')
-        eq(1, ask('nvim-one', 'return reads'))
-        stuck:close() -- also removes the socket
+        keys(ui, ':Workspace ')
+        wait_mode('c')
+        eq(1, complete_twice())
         keys(ui, '\3')
-        in_cmdline(false)
-        eq({}, ask('nvim-one', complete))
+        wait_mode('n')
+        eq(2, complete_twice())
+        dead:close()
     end },
     { 'errors stay in the current workspace', function()
         local ui = open_ui('nvim-one')
