@@ -12,8 +12,8 @@ end
 ---@param name string
 ---@return string? address nil after showing an error
 local function address(name)
-    if name:find('[/%s]') then
-        return fail('a name cannot contain "/" or spaces: ' .. name)
+    if name == '-' or name:find('[/%s]') then
+        return fail('a name cannot be "-" or contain "/" or spaces: ' .. name)
     end
     -- Without it every Nvim has a private stdpath('run'), so workspaces cannot find each other.
     if not vim.env.XDG_RUNTIME_DIR then
@@ -145,6 +145,15 @@ local function last_used()
     end
 end
 
+--- Switches to the last used workspace, even one without a name.
+function M.last()
+    local addr = last_used()
+    if not addr then
+        return fail('no other workspace to go to')
+    end
+    connect(addr)
+end
+
 --- Stops the current workspace and moves to the last used one, or quits if there is none.
 ---@param force boolean discard unsaved changes
 function M.close(force)
@@ -217,7 +226,9 @@ function M.setup(opts)
 
     command('Workspace', function(o)
         local name, dir = o.args:match('^(%S+)%s*(.*)$')
-        if name then
+        if name == '-' then
+            M.last()
+        elseif name then
             M.open(name, dir ~= '' and dir or '.')
         else
             M.select()

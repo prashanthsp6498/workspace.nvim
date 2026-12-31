@@ -116,6 +116,15 @@ local tests = {
         eq(pid, ask('nvim-one', 'return vim.b.terminal_job_pid'))
         assert(alive(pid))
     end },
+    { '- goes to the last used workspace, even without a name', function()
+        local ui = open_ui('nvim.1.0')
+        fails(ui, 'Workspace -', 'nvim.1.0', 'no other workspace')
+        fails(ui, 'WorkspaceRename -', 'nvim.1.0', 'a name cannot be')
+        switch(ui, 'Workspace temp', 'nvim-temp')
+        switch(ui, 'Workspace -', 'nvim.1.0')
+        switch(ui, 'Workspace -', 'nvim-temp')
+        eq(0, uis('nvim.1.0'))
+    end },
     { 'the menu keeps the workspace left behind', function()
         open_ui('nvim-two')
         local ui = open_ui('nvim-one') -- never switched before, so nothing else has kept it alive
@@ -161,7 +170,7 @@ local tests = {
     { 'errors stay in the current workspace', function()
         local ui = open_ui('nvim-one')
         fails(ui, 'Workspace x /nope', 'nvim-one', 'not a directory: /nope')
-        fails(ui, 'Workspace a/b', 'nvim-one', 'a name cannot contain')
+        fails(ui, 'Workspace a/b', 'nvim-one', 'a name cannot be')
         fails(ui, 'Workspace a:b', 'nvim-one', 'could not start a:b') -- Nvim takes it for a TCP address
     end },
     { 'rename: only the new name is listed, the old one is freed on exit', function()
