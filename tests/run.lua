@@ -118,6 +118,35 @@ local tests = {
         eq({ 'one' }, ask('nvim-two', "return vim.fn.getcompletion('Workspace o', 'cmdline')"))
         eq({ '../dir/' }, ask('nvim-two', "return vim.fn.getcompletion('Workspace x ../d', 'cmdline')"))
     end },
+    { 'completion reads the names once per command line and waits for no server', function()
+        local stuck = vim.uv.new_pipe()
+        stuck:bind(addr('nvim-stuck'))
+        stuck:listen(8, function() end) -- accepts connections, but never answers
+        local ui = open_ui('nvim-one')
+        ask('nvim-one', [[
+            reads = 0
+            local dir = vim.fs.dir
+            vim.fs.dir = function(...) reads = reads + 1 return dir(...) end
+        ]])
+        local complete = "return vim.fn.getcompletion('Workspace s', 'cmdline')"
+        local function in_cmdline(yes)
+            wait('command line', function()
+                return (ask('nvim-one', 'return vim.fn.mode()') == 'c') == yes
+            end)
+        end
+        keys(ui, ':Workspace s')
+        in_cmdline(true)
+        local start = vim.uv.hrtime()
+        for _ = 1, 5 do
+            eq({ 'stuck' }, ask('nvim-one', complete))
+        end
+        assert(vim.uv.hrtime() - start < 500 * 1e6, 'completion is slow')
+        eq(1, ask('nvim-one', 'return reads'))
+        stuck:close() -- also removes the socket
+        keys(ui, '\3')
+        in_cmdline(false)
+        eq({}, ask('nvim-one', complete))
+    end },
     { 'errors stay in the current workspace', function()
         local ui = open_ui('nvim-one')
         fails(ui, 'Workspace x /nope', 'nvim-one', 'not a directory: /nope')

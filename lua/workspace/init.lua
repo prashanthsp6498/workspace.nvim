@@ -150,6 +150,21 @@ function M.close(force)
     end)
 end
 
+local names ---@type string[]? named workspaces, kept while the command line is open
+
+--- Reads the names from the socket folder. serverlist() would wait for servers that do not answer.
+---@return string[]
+local function read_names()
+    local found = {}
+    for file, type in vim.fs.dir(fn.stdpath('run')) do
+        local name = file:match('^nvim%-(.+)')
+        if name and type == 'socket' then
+            table.insert(found, name)
+        end
+    end
+    return found
+end
+
 --- Completes the arguments of :Workspace: a running workspace, then a directory.
 ---@param arg string
 ---@param line string
@@ -159,14 +174,19 @@ function M.complete(arg, line, pos)
     if line:sub(1, pos):find('Workspace%s+%S+%s') then
         return fn.getcompletion(arg, 'dir')
     end
-    local names = {}
-    for _, addr in ipairs(fn.serverlist({ peer = true })) do
-        local name = vim.fs.basename(addr):match('^nvim%-(.+)')
-        if name and vim.startswith(name, arg) then
-            table.insert(names, name)
-        end
+    if not names then
+        names = read_names()
+        vim.api.nvim_create_autocmd('CmdlineLeave', {
+            desc = 'Forget the workspace names',
+            once = true,
+            callback = function()
+                names = nil
+            end,
+        })
     end
-    return names
+    return vim.tbl_filter(function(name)
+        return vim.startswith(name, arg)
+    end, names)
 end
 
 return M
