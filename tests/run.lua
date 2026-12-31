@@ -103,13 +103,13 @@ local tests = {
         assert(alive(pid))
     end },
     { 'the menu keeps the workspace left behind', function()
-        local ui = open_ui('nvim-one')
-        switch(ui, 'Workspace two', 'nvim-two')
-        switch(ui, 'Workspace one', 'nvim-one')
+        open_ui('nvim-two')
+        local ui = open_ui('nvim-one') -- never switched before, so nothing else has kept it alive
         keys(ui, ':Workspace\r')
         vim.wait(500)
         keys(ui, '1\r')
-        wait('menu shows two', function() return uis('nvim-two') == 1 end)
+        wait('menu shows two', function() return uis('nvim-two') == 2 end)
+        vim.wait(300) -- time for it to stop, if it was going to
         eq(0, uis('nvim-one'))
     end },
     { 'completes workspaces, then directories', function()
