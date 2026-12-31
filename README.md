@@ -1,42 +1,55 @@
 # workspace.nvim
 
-Named, persistent workspaces, each one its own Neovim server. Switching moves your UI to
-another server; the one you leave keeps running with its buffers, splits and shells.
+Named, persistent workspaces for Neovim. Switch projects without losing your buffers,
+splits or running shells, even over SSH.
 
-| Command | Does |
-|---|---|
-| `:Workspace {name} [dir]` | Switch to `{name}`. If it is not running, create it in `[dir]` (default: current directory). |
-| `:Workspace` | Choose from Neovim's `:connect` menu, without stopping the current workspace. |
-| `:WorkspaceRename {name}` | Rename the current workspace, or name a Neovim started without a name. |
-| `:WorkspaceClose[!]` | Stop the current workspace and its shells, and move to the last used one. `!` discards unsaved changes. |
+![demo](./assets/demo.gif)
 
-`:qa` is unchanged: it stops the current workspace and quits to the shell. To leave and
-keep it running, use `:detach`.
-
-After a rename, the old name still leads to the workspace until it closes, because
-programs running in its terminals keep the old address in `$NVIM`.
+Each workspace is its own Neovim server. Switching moves your UI to another server, and
+the one you leave keeps running.
 
 ## Install
 
 Needs Neovim 0.13+ and `$XDG_RUNTIME_DIR`.
 
 ```lua
-vim.opt.rtp:prepend('/path/to/workspace.nvim')
+vim.pack.add({ 'https://github.com/prashanthsp6498/workspace.nvim' })
+require('workspace').setup()
+```
+
+## Usage
+
+```vim
+:Workspace replication ~/code/replication   " create a workspace in a directory
+:Workspace migration ~/code/migration       " create another one and switch to it
+:Workspace replication                      " go back, everything is as you left it
+:Workspace -                                " switch to the last used one
+```
+
+| Command | Does |
+|---|---|
+| `:Workspace {name} [dir]` | Switch to `{name}`. If it is not running, create it in `[dir]` (default: current directory). |
+| `:Workspace -` | Switch to the last used workspace, even a Neovim without a name. |
+| `:Workspace` | Choose from a menu of running Neovim servers. |
+| `:WorkspaceRename {name}` | Name or rename the current workspace. |
+| `:WorkspaceClose[!]` | Stop the current workspace and its shells, and move to the last used one. `!` discards unsaved changes. |
+
+`:qa` stops the current workspace and quits Neovim. To quit and keep it running, use
+`:detach`.
+
+Switch with `:Workspace` rather than Neovim's own `:connect`, which can stop the workspace
+you leave.
+
+## Options
+
+```lua
 require('workspace').setup({
-  statusline = true, -- show the workspace name in the statusline (default)
+  statusline = true, -- show the workspace name in the default statusline
 })
 ```
 
-Use `:Workspace` rather than plain `:connect` to switch: `:connect` stops the server you
-leave if you started it with plain `nvim`.
-
-## Workspace name
-
-The default statusline starts with the workspace name, such as `[blog]`. Turn it off with
-`setup({ statusline = false })`.
-
-If you set your own 'statusline', it is left alone. `require('workspace').name()` returns
-the name, or `''` if this Neovim has none, so you can show it wherever you like:
+If you set your own 'statusline', it is left alone. Add the name to it with
+`require('workspace').name()`, which returns `''` outside a workspace:
 
 ```lua
 vim.o.statusline = "%f %m%=%{v:lua.require'workspace'.name()}"
@@ -44,21 +57,11 @@ vim.o.statusline = "%f %m%=%{v:lua.require'workspace'.name()}"
 
 ## Remote use
 
-Workspaces live on the machine where Neovim runs, and those created with `:Workspace`
-survive an SSH disconnect. For one started with plain `nvim`, run `:detach!` first.
-Attach again with:
+Workspaces created with `:Workspace` keep running when your SSH connection drops. Log in
+again and attach to one by name:
 
 ```sh
-nvim --server $XDG_RUNTIME_DIR/nvim-blog --remote-ui
+nvim --server $XDG_RUNTIME_DIR/nvim-replication --remote-ui
 ```
 
-If Neovim runs as a systemd service, workspaces created from it stop with that service.
-To make one that does not, start it in its own scope from a shell in the project, then
-switch to it with `:Workspace blog`:
-
-```sh
-setsid -f systemd-run --user --scope --quiet \
-    nvim --headless --listen $XDG_RUNTIME_DIR/nvim-blog
-```
-
-Run the tests with `make test`.
+If you run Neovim as a systemd service, workspaces created from it stop with that service.
